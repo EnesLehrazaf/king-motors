@@ -1,0 +1,2 @@
+"use client";
+export default function AdminError({reset}:{error:Error&{digest?:string};reset:()=>void}){return <div className="mx-auto grid min-h-[55vh] max-w-xl place-content-center text-center"><h1 className="text-2xl font-bold">Yönetim ekranı açılamadı</h1><p className="mt-2 text-sm text-slate-500">Sunucu isteği başarısız oldu. İşlem tekrar denenebilir.</p><button onClick={reset} className="admin-button mx-auto mt-5">Yeniden dene</button></div>}

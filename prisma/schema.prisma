@@ -1,0 +1,716 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleName {
+  OWNER
+  MANAGER
+  SALES_REP
+  EXPERT
+  VIEWER
+}
+
+enum ApplicationStatus {
+  new
+  toCall
+  called
+  unreachable
+  callAgain
+  appointmentScheduled
+  inspectionPending
+  inspectionCompleted
+  offerMade
+  customerThinking
+  purchased
+  negative
+  cancelled
+}
+
+enum PartCondition {
+  original
+  localPaint
+  painted
+  replaced
+  damaged
+  unknown
+}
+
+enum VerificationType {
+  phone
+  email
+}
+
+enum VerificationStatus {
+  pending
+  verified
+  expired
+  failed
+}
+
+enum ConsentType {
+  kvkkNotice
+  offerContact
+  marketing
+}
+
+enum MarketDataSourceType {
+  CSV
+  JSON
+  AUTHORIZED_API
+  INTERNAL_SALES
+  MANUAL
+}
+
+enum MarketListingState {
+  active
+  inactive
+  sold
+  unknown
+}
+
+enum MarketValidationState {
+  pending
+  source_verified
+  rejected
+}
+
+enum MarketImportState {
+  running
+  succeeded
+  partial
+  failed
+}
+
+enum CommercialPolicyStatus {
+  draft
+  approved
+  active
+  archived
+}
+
+enum CommercialCalibrationStatus {
+  unverified
+  verified
+  rejected
+}
+
+enum EquipmentFitmentKind {
+  standard
+  optional
+  unavailable
+}
+
+model User {
+  id                          String                    @id @default(cuid())
+  email                       String                    @unique
+  passwordHash                String
+  firstName                   String
+  lastName                    String
+  isActive                    Boolean                   @default(true)
+  sessionVersion              Int                       @default(0)
+  createdAt                   DateTime                  @default(now())
+  updatedAt                   DateTime                  @updatedAt
+  roles                       UserRole[]
+  notes                       ConversationNote[]
+  auditLogs                   AuditLog[]
+  assignedApplications        CustomerApplication[]     @relation("AssignedApplications")
+  reviewedValuations          ValuationResult[]         @relation("ValuationReview")
+  verifiedEquipmentFitments   VehicleEquipmentFitment[] @relation("EquipmentFitmentVerifier")
+  createdCommercialPolicies   CommercialPolicy[]        @relation("CommercialPolicyCreator")
+  approvedCommercialPolicies  CommercialPolicy[]        @relation("CommercialPolicyApprover")
+  activatedCommercialPolicies CommercialPolicy[]        @relation("CommercialPolicyActivator")
+  commercialPolicyEvents      CommercialPolicyEvent[]
+  commercialCalculations      CommercialCalculation[]
+  accessTokensForUser         UserAccessToken[]         @relation("AccessTokensForUser")
+  accessTokensCreated         UserAccessToken[]         @relation("AccessTokensCreatedBy")
+  catalogProposalsAuthored    CatalogChangeProposal[]   @relation("CatalogProposalAuthor")
+  catalogProposalsReviewed    CatalogChangeProposal[]   @relation("CatalogProposalReviewer")
+  catalogPackageProposalsAuthored CatalogPackageProposal[] @relation("CatalogPackageProposalAuthor")
+  catalogPackageProposalsReviewed CatalogPackageProposal[] @relation("CatalogPackageProposalReviewer")
+}
+
+model UserAccessToken {
+  id          String    @id @default(cuid())
+  userId      String
+  createdById String
+  purpose     String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+  user        User      @relation("AccessTokensForUser", fields: [userId], references: [id], onDelete: Cascade)
+  creator     User      @relation("AccessTokensCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([userId, purpose, expiresAt])
+}
+
+model Role {
+  id        String     @id @default(cuid())
+  name      RoleName   @unique
+  users     UserRole[]
+  createdAt DateTime   @default(now())
+}
+
+model UserRole {
+  userId String
+  roleId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+}
+
+model Customer {
+  id                String                @id @default(cuid())
+  firstName         String
+  lastName          String
+  phone             String
+  email             String?
+  city              String
+  preferredCallTime String?
+  note              String?
+  phoneVerifiedAt   DateTime?
+  emailVerifiedAt   DateTime?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  applications      CustomerApplication[]
+  verifications     ContactVerification[]
+  consents          ConsentRecord[]
+
+  @@index([phone])
+  @@index([email])
+}
+
+model CustomerApplication {
+  id                     String                     @id @default(cuid())
+  customerId             String
+  assignedUserId         String?
+  idempotencyScope       String?
+  idempotencyKey         String?
+  idempotencyPayloadHash String?
+  idempotencyExpiresAt   DateTime?
+  status                 ApplicationStatus          @default(new)
+  manualReviewRequired   Boolean                    @default(false)
+  manualReviewReason     String?
+  source                 String                     @default("website")
+  createdAt              DateTime                   @default(now())
+  updatedAt              DateTime                   @updatedAt
+  customer               Customer                   @relation(fields: [customerId], references: [id])
+  assignedUser           User?                      @relation("AssignedApplications", fields: [assignedUserId], references: [id])
+  vehicle                Vehicle?
+  photos                 VehiclePhoto[]
+  valuation              ValuationResult?
+  offers                 Offer[]
+  appointments           Appointment[]
+  notes                  ConversationNote[]
+  statusHistory          ApplicationStatusHistory[]
+
+  @@unique([idempotencyScope, idempotencyKey])
+  @@index([status])
+  @@index([manualReviewRequired, status])
+  @@index([createdAt])
+}
+
+model Vehicle {
+  id                       String                     @id @default(cuid())
+  applicationId            String                     @unique
+  catalogCombinationId     String?
+  catalogRevision          String?
+  brand                    String
+  model                    String
+  modelYear                Int
+  bodyType                 String
+  fuelType                 String
+  transmission             String
+  engineSize               String
+  enginePower              String
+  trimPackage              String
+  mileage                  Int
+  color                    String
+  city                     String
+  ownerIsSeller            Boolean?
+  tradeIn                  Boolean?
+  saleTiming               String?
+  tramerAmount             Decimal?                   @default(0)
+  heavyDamageRecord        Boolean                    @default(false)
+  accidentHistory          String?
+  mechanicalIssues         String?
+  brokenEquipment          String?
+  authorizedServiceHistory Boolean                    @default(false)
+  maintenanceHistory       String?
+  inspectionValidUntil     DateTime?
+  tireCondition            String?
+  spareKey                 Boolean                    @default(false)
+  lienOrSeizure            Boolean?
+  commercialUseHistory     Boolean                    @default(false)
+  smoking                  Boolean                    @default(false)
+  createdAt                DateTime                   @default(now())
+  updatedAt                DateTime                   @updatedAt
+  catalogCombination       VehicleCatalogCombination? @relation(fields: [catalogCombinationId], references: [id], onDelete: SetNull)
+  application              CustomerApplication        @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  partConditions           VehiclePartCondition[]
+  equipment                VehicleEquipment[]
+
+  @@index([brand, model, modelYear])
+  @@index([catalogCombinationId])
+}
+
+model VehicleCatalogVariant {
+  id               String                      @id
+  catalogRevision  String
+  brand            String
+  series           String
+  label            String
+  yearFrom         Int
+  yearTo           Int?
+  bodyType         String
+  fuelType         String
+  transmission     String
+  engineSize       String
+  enginePower      String
+  drivetrain       String
+  equipmentPackage String
+  combinations     VehicleCatalogCombination[]
+
+  @@index([brand, series])
+}
+
+model VehicleCatalogCombination {
+  id                        String                    @id
+  catalogRevision           String
+  variantId                 String
+  modelYear                 Int
+  supportSnapshotId         String
+  supportStatus             String
+  modelFeatureMappingStatus String
+  datasetRows               Int?
+  trainingRows              Int?
+  variant                   VehicleCatalogVariant     @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  vehicles                  Vehicle[]
+  marketListings            MarketListing[]
+  equipmentFitments         VehicleEquipmentFitment[]
+
+  @@unique([variantId, modelYear])
+  @@index([modelYear])
+  @@index([catalogRevision, variantId, modelYear])
+}
+
+model VehicleEquipmentFitment {
+  combinationId     String
+  equipmentKey      String
+  kind              EquipmentFitmentKind
+  evidenceReference String
+  verifiedById      String
+  verifiedAt        DateTime                  @default(now())
+  combination       VehicleCatalogCombination @relation(fields: [combinationId], references: [id], onDelete: Restrict)
+  verifier          User                      @relation("EquipmentFitmentVerifier", fields: [verifiedById], references: [id], onDelete: Restrict)
+
+  @@id([combinationId, equipmentKey])
+  @@index([equipmentKey, kind])
+}
+
+model CatalogChangeProposal {
+  id                String    @id @default(cuid())
+  targetKind        String
+  targetId          String
+  baseRevision      String
+  revision          Int       @default(1)
+  status            String    @default("draft")
+  proposedChange    Json
+  evidenceSource    String
+  evidenceReference String
+  sourceUrl         String?
+  createdById       String
+  reviewedById      String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  reviewedAt        DateTime?
+  createdBy         User      @relation("CatalogProposalAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  reviewedBy        User?     @relation("CatalogProposalReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([targetKind, targetId, revision])
+}
+
+model CatalogPackageProposal {
+  id               String    @id @default(cuid())
+  baseRevision     String
+  catalogRevision  String
+  sourceSha256     String    @db.VarChar(64)
+  packageSha256    String    @db.VarChar(64)
+  package          Json
+  variantCount     Int
+  combinationCount Int
+  status           String    @default("pending_review")
+  createdById      String
+  reviewedById     String?
+  createdAt        DateTime  @default(now())
+  reviewedAt       DateTime?
+  createdBy        User      @relation("CatalogPackageProposalAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  reviewedBy       User?     @relation("CatalogPackageProposalReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+  release          CatalogRelease?
+
+  @@index([baseRevision, status, createdAt])
+}
+
+model VehiclePartCondition {
+  id        String        @id @default(cuid())
+  vehicleId String
+  partKey   String
+  condition PartCondition
+  vehicle   Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@unique([vehicleId, partKey])
+}
+
+model EquipmentOption {
+  id       String             @id @default(cuid())
+  key      String             @unique
+  label    String
+  vehicles VehicleEquipment[]
+}
+
+model VehicleEquipment {
+  vehicleId   String
+  equipmentId String
+  vehicle     Vehicle         @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  equipment   EquipmentOption @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+
+  @@id([vehicleId, equipmentId])
+}
+
+model VehiclePhoto {
+  id            String              @id @default(cuid())
+  applicationId String
+  kind          String
+  fileName      String
+  mimeType      String
+  size          Int
+  storageKey    String
+  createdAt     DateTime            @default(now())
+  application   CustomerApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+model ContactVerification {
+  id         String             @id @default(cuid())
+  customerId String
+  type       VerificationType
+  target     String
+  codeHash   String
+  status     VerificationStatus @default(pending)
+  expiresAt  DateTime
+  verifiedAt DateTime?
+  createdAt  DateTime           @default(now())
+  customer   Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([target, codeHash])
+}
+
+model ConsentRecord {
+  id           String      @id @default(cuid())
+  customerId   String
+  type         ConsentType
+  granted      Boolean
+  textVersion  String
+  textSnapshot String
+  ipAddress    String?
+  userAgent    String?
+  withdrawnAt  DateTime?
+  createdAt    DateTime    @default(now())
+  customer     Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+}
+
+model ValuationResult {
+  id                      String              @id @default(cuid())
+  applicationId           String              @unique
+  marketLow               Decimal
+  marketHigh              Decimal
+  offerLow                Decimal
+  offerHigh               Decimal
+  quickSale               Decimal
+  confidence              String
+  explanation             String
+  calculationTrace        Json?
+  responseSnapshot        Json?
+  requestFingerprint      String?
+  modelArtifactSha256     String?
+  policyVersion           String?
+  catalogRevision         String?
+  manualReviewRequired    Boolean             @default(false)
+  commercialOfferEligible Boolean             @default(false)
+  reviewedAt              DateTime?
+  reviewedById            String?
+  reviewEvidence          String?
+  createdAt               DateTime            @default(now())
+  application             CustomerApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  reviewer                User?               @relation("ValuationReview", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([manualReviewRequired, commercialOfferEligible])
+}
+
+model CatalogRelease {
+  revision         String                @id
+  baseRevision     String?
+  sha256           String                @db.VarChar(64)
+  package          Json
+  schemaVersion    Int
+  variantCount     Int
+  combinationCount Int
+  status           String                @default("candidate")
+  createdById      String?
+  createdAt        DateTime              @default(now())
+  activatedAt      DateTime?
+  activatedById    String?
+  packageProposalId String?               @unique
+  activePointer    CatalogActivePointer?
+  packageProposal  CatalogPackageProposal? @relation(fields: [packageProposalId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+}
+
+model CatalogActivePointer {
+  id        String         @id
+  revision  String         @unique
+  updatedAt DateTime       @updatedAt
+  release   CatalogRelease @relation(fields: [revision], references: [revision], onDelete: Restrict)
+}
+
+model PricingReferencePrice {
+  id           String   @id @default(cuid())
+  brand        String
+  model        String
+  modelYear    Int
+  fuelType     String
+  transmission String
+  trimPackage  String
+  basePrice    Decimal
+  updatedAt    DateTime @updatedAt
+
+  @@unique([brand, model, modelYear, fuelType, transmission, trimPackage])
+  @@index([brand, model, modelYear])
+}
+
+model PricingRule {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  label       String
+  value       Decimal
+  description String?
+  isActive    Boolean  @default(true)
+  updatedAt   DateTime @updatedAt
+}
+
+model Offer {
+  id            String              @id @default(cuid())
+  applicationId String
+  amount        Decimal
+  note          String?
+  createdAt     DateTime            @default(now())
+  application   CustomerApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+model Appointment {
+  id            String              @id @default(cuid())
+  applicationId String
+  startsAt      DateTime
+  location      String
+  note          String?
+  createdAt     DateTime            @default(now())
+  application   CustomerApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+model ConversationNote {
+  id            String              @id @default(cuid())
+  applicationId String
+  authorId      String
+  body          String
+  createdAt     DateTime            @default(now())
+  application   CustomerApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  author        User                @relation(fields: [authorId], references: [id])
+}
+
+model ApplicationStatusHistory {
+  id            String              @id @default(cuid())
+  applicationId String
+  fromStatus    ApplicationStatus?
+  toStatus      ApplicationStatus
+  changedById   String?
+  createdAt     DateTime            @default(now())
+  application   CustomerApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  beforeJson Json?
+  afterJson  Json?
+  ipAddress  String?
+  sessionId  String?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation(fields: [actorId], references: [id])
+
+  @@index([actorId, createdAt])
+}
+
+model MarketDataSource {
+  id                  String               @id @default(cuid())
+  key                 String               @unique
+  displayName         String
+  kind                MarketDataSourceType
+  termsReference      String?
+  accessApproved      Boolean              @default(false)
+  reliabilityScore    Float?
+  reliabilityEvidence String?
+  metadata            Json?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  listings            MarketListing[]
+  importRuns          MarketImportRun[]
+
+  @@index([kind, accessApproved])
+}
+
+model MarketListing {
+  id                     String                    @id @default(cuid())
+  sourceId               String
+  sourceListingId        String
+  canonicalCombinationId String
+  listingDate            DateTime?
+  collectedAt            DateTime
+  lastUpdatedAt          DateTime?
+  lastSeenAt             DateTime
+  listingState           MarketListingState        @default(unknown)
+  currency               String
+  askingPrice            Decimal                   @db.Decimal(14, 2)
+  realizedSalePrice      Decimal?                  @db.Decimal(14, 2)
+  realizedSaleAt         DateTime?
+  mileage                Int
+  city                   String?
+  tramerAmount           Decimal?                  @db.Decimal(14, 2)
+  heavyDamageRecord      Boolean?
+  damageParts            Json
+  equipment              Json
+  validationState        MarketValidationState     @default(pending)
+  validationEvidence     String?
+  verifiedById           String?
+  verifiedAt             DateTime?
+  reliabilitySnapshot    Float?
+  createdAt              DateTime                  @default(now())
+  updatedAt              DateTime                  @updatedAt
+  source                 MarketDataSource          @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  canonicalCombination   VehicleCatalogCombination @relation(fields: [canonicalCombinationId], references: [id], onDelete: Restrict)
+  priceHistory           MarketPriceObservation[]
+
+  @@unique([sourceId, sourceListingId])
+  @@index([canonicalCombinationId, listingState, validationState, lastSeenAt])
+  @@index([sourceId, collectedAt])
+}
+
+model MarketPriceObservation {
+  id                String        @id @default(cuid())
+  listingId         String
+  observedAt        DateTime
+  askingPrice       Decimal       @db.Decimal(14, 2)
+  realizedSalePrice Decimal?      @db.Decimal(14, 2)
+  createdAt         DateTime      @default(now())
+  listing           MarketListing @relation(fields: [listingId], references: [id], onDelete: Restrict)
+
+  @@unique([listingId, observedAt])
+  @@index([observedAt])
+}
+
+model MarketImportRun {
+  id            String            @id @default(cuid())
+  providerKey   String
+  sourceId      String?
+  inputSha256   String?
+  status        MarketImportState @default(running)
+  receivedCount Int               @default(0)
+  acceptedCount Int               @default(0)
+  rejectedCount Int               @default(0)
+  report        Json?
+  errorMessage  String?
+  startedAt     DateTime          @default(now())
+  completedAt   DateTime?
+  source        MarketDataSource? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+
+  @@index([providerKey, startedAt])
+  @@index([status, startedAt])
+}
+
+model CommercialPolicy {
+  id                  String                      @id @default(cuid())
+  policyKey           String
+  version             Int
+  draftRevision       Int                         @default(1)
+  segmentKey          String
+  status              CommercialPolicyStatus      @default(draft)
+  calibrationStatus   CommercialCalibrationStatus @default(unverified)
+  currency            String                      @default("TRY")
+  effectiveFrom       DateTime
+  effectiveTo         DateTime?
+  parameters          Json
+  calibrationEvidence Json?
+  createdById         String
+  approvedById        String?
+  activatedById       String?
+  createdAt           DateTime                    @default(now())
+  updatedAt           DateTime                    @updatedAt
+  approvedAt          DateTime?
+  activatedAt         DateTime?
+  creator             User                        @relation("CommercialPolicyCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  approver            User?                       @relation("CommercialPolicyApprover", fields: [approvedById], references: [id], onDelete: Restrict)
+  activator           User?                       @relation("CommercialPolicyActivator", fields: [activatedById], references: [id], onDelete: Restrict)
+  events              CommercialPolicyEvent[]
+  calculations        CommercialCalculation[]
+
+  @@unique([policyKey, version])
+  @@index([status, effectiveFrom, effectiveTo])
+  @@index([segmentKey, status])
+}
+
+model CommercialPolicyEvent {
+  id         String           @id @default(cuid())
+  policyId   String
+  actorId    String
+  action     String
+  reason     String?
+  beforeJson Json?
+  afterJson  Json?
+  createdAt  DateTime         @default(now())
+  policy     CommercialPolicy @relation(fields: [policyId], references: [id], onDelete: Restrict)
+  actor      User             @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([policyId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+model CommercialCalculation {
+  id                      String            @id @default(cuid())
+  fingerprint             String
+  policyId                String?
+  policyVersion           Int?
+  marketSnapshotId        String?
+  marketDatasetVersion    String?
+  modelArtifactSha256     String?
+  calculationStatus       String
+  commercialOfferEligible Boolean           @default(false)
+  inputJson               Json
+  traceJson               Json
+  createdById             String
+  createdAt               DateTime          @default(now())
+  policy                  CommercialPolicy? @relation(fields: [policyId], references: [id], onDelete: Restrict)
+  creator                 User              @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([policyId, policyVersion, createdAt])
+  @@index([fingerprint])
+  @@index([commercialOfferEligible, createdAt])
+}

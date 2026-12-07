@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Araç Değerleme – 2. El Araç Fiyat Tahmini</title>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --muted:#94a3b8; --text:#e2e8f0; --acc:#38bdf8; --acc2:#22c55e; --line:#334155; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  .wrap { max-width:1050px; margin:0 auto; padding:32px 20px; }
+  h1 { margin:0 0 4px; font-size:28px; }
+  .sub { color:var(--muted); margin-bottom:20px; font-size:14px; }
+  .grid { display:grid; grid-template-columns:1.2fr 1fr; gap:20px; }
+  @media (max-width:860px){ .grid{ grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:12px 0 4px; }
+  select, input { width:100%; padding:9px 12px; border-radius:8px; border:1px solid var(--line); background:#0b1220; color:var(--text); font-size:14px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; }
+  button { margin-top:22px; width:100%; padding:13px; border:0; border-radius:10px; background:var(--acc); color:#04121f; font-weight:700; font-size:16px; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .hint { font-size:12px; color:var(--muted); margin-top:4px; }
+  .auto-badge { display:inline-block; font-size:12px; color:#38bdf8; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.25); border-radius:6px; padding:4px 8px; margin-top:8px; }
+  .price { font-size:38px; font-weight:800; color:var(--acc2); margin:6px 0; }
+  .range { color:var(--muted); font-size:14px; }
+  .kv { display:flex; justify-content:space-between; padding:7px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .kv:last-child { border-bottom:0; }
+  .kv span:first-child { color:var(--muted); }
+  .empty { color:var(--muted); text-align:center; padding:60px 0; }
+  .err { color:#f87171; margin-top:12px; font-size:14px; }
+  .metrics { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px; }
+  .pill { background:var(--card); border:1px solid var(--line); border-radius:999px; padding:6px 12px; font-size:13px; color:var(--muted); }
+  .pill b { color:var(--text); }
+  h3 { margin:18px 0 6px; font-size:15px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  .badge { display:inline-block; font-size:11px; padding:2px 6px; border-radius:4px; background:#0284c7; color:#fff; vertical-align:middle; margin-left:6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🚗 Araç Değerleme <span class="badge">Akıllı Tahmin</span></h1>
+  <div class="sub">Türkiye ikinci el araç piyasası fiyat tahminleme aracı (Tramer, Değişen/Boya ve Vites destekli)</div>
+  <div class="metrics" id="metrics"></div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="row">
+        <div>
+          <label>Marka</label>
+          <select id="marka"></select>
+        </div>
+        <div>
+          <label>Seri</label>
+          <select id="seri"></select>
+        </div>
+      </div>
+
+      <label>Model / Donanım Paketi</label>
+      <select id="model"></select>
+      <div class="hint" id="modelHint"></div>
+
+      <div class="row">
+        <div>
+          <label>Vites Tipi</label>
+          <select id="vites_tipi"></select>
+        </div>
+        <div>
+          <label>Yakıt Tipi</label>
+          <select id="yakit_tipi"></select>
+        </div>
+      </div>
+
+      <div id="autoSpec" class="auto-badge" style="display:none;"></div>
+
+      <div class="row">
+        <div>
+          <label>Model Yılı</label>
+          <select id="yil"></select>
+        </div>
+        <div>
+          <label>Kilometre</label>
+          <input id="kilometre" type="number" min="0" max="1000000" step="1000" value="120000">
+        </div>
+      </div>
+
+      <div class="row3">
+        <div>
+          <label>Tramer Kaydı (TL)</label>
+          <input id="tramer" type="number" min="0" step="1000" value="0">
+        </div>
+        <div>
+          <label>Değişen Parça</label>
+          <input id="degisen" type="number" min="0" max="12" value="0">
+        </div>
+        <div>
+          <label>Boyalı Parça</label>
+          <input id="boyali" type="number" min="0" max="13" value="0">
+        </div>
+      </div>
+
+      <div>
+        <label>İlan Şehri</label>
+        <select id="konum"></select>
+      </div>
+
+      <button id="go">Fiyatı Tahmin Et</button>
+      <div class="err" id="err"></div>
+    </div>
+
+    <div class="card" id="result">
+      <div class="empty">Araç özelliklerini seçip<br>“Fiyatı Tahmin Et”e basın.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const TL = n => new Intl.NumberFormat("tr-TR").format(Math.round(n)) + " TL";
+const byTr = (a, b) => a.localeCompare(b, "tr", {numeric:true});
+let META, VARIANT_BY_ID, COMBINATION_BY_ID;
+
+function fill(sel, items, fmt = x => x, selected) {
+  sel.innerHTML = items.map(v => `<option value="${String(v).replace(/"/g,"&quot;")}">${fmt(v)}</option>`).join("");
+  if (selected !== undefined && items.includes(selected)) sel.value = selected;
+}
+
+function variantsFor(brand, series) {
+  return META.variants.filter(v => v.brand === brand && (series === undefined || v.series === series));
+}
+
+function versionLabel(v) {
+  return `${v.label} · ${v.engineSize} · ${v.enginePower} · ${v.fuelType} · ${v.transmission} · ${v.bodyType}`;
+}
+
+function currentVariant() { return VARIANT_BY_ID?.get($("model").value); }
+function currentCombination() {
+  const variant = currentVariant();
+  if (!variant) return null;
+  return META.combinations.find(c => c.variantId === variant.id && c.modelYear === Number($("yil").value)) || null;
+}
+
+function updateAutoSpec() {
+  const variant = currentVariant();
+  const combination = currentCombination();
+  if (!variant || !combination) return;
+  const trainFuel = variant.fuelType.toLowerCase().includes("lpg") ? "LPG & Benzin" : variant.fuelType;
+  const trainTransmission = variant.transmission.toLowerCase() === "manuel" ? "Düz" : variant.transmission;
+  fill($("vites_tipi"), [trainTransmission]);
+  fill($("yakit_tipi"), [trainFuel]);
+  $("vites_tipi").disabled = true;
+  $("yakit_tipi").disabled = true;
+  const opt = combination.support.modelFeatures;
+  const parts = opt ? [`${opt.engineCc} cc`, `${opt.enginePowerHp} HP`, opt.bodyType, opt.drivetrain] : [];
+  const box = $("autoSpec");
+  box.style.display = parts.length ? "inline-block" : "none";
+  box.textContent = parts.length ? "ML özellik eşlemesi: " + parts.join(" · ") : "";
+  const rows = combination.support.trainingRows;
+  $("modelHint").textContent = combination.support.status === "supported"
+    ? `${rows} eğitim satırı`
+    : combination.support.status === "unavailable"
+      ? "Katalogda doğrulandı; bu yıl/donanım için eğitim satırı yok. Tahmin uyarısı uygulanır."
+      : `${rows ?? "Belirsiz"} eğitim satırı — güvenilirlik sınırlı olabilir.`;
+}
+
+function onMarka() {
+  const brand = $("marka").value;
+  const series = [...new Set(variantsFor(brand).map(v => v.series))].sort(byTr);
+  fill($("seri"), series);
+  onSeri();
+}
+function onSeri() {
+  const list = variantsFor($("marka").value, $("seri").value);
+  fill($("model"), list.map(v => v.id), id => versionLabel(VARIANT_BY_ID.get(id)));
+  onModel();
+}
+function onModel() {
+  const variant = currentVariant();
+  if (!variant) return;
+  const combinations = META.combinations.filter(c => c.variantId === variant.id);
+  const years = [...new Set(combinations.map(c => c.modelYear))].sort((a,b) => b-a);
+  const previous = Number($("yil").value);
+  fill($("yil"), years, String, years.includes(previous) ? previous : years[0]);
+  updateAutoSpec();
+}
+
+async function init() {
+  try {
+    META = await (await fetch("/api/meta")).json();
+    VARIANT_BY_ID = new Map(META.variants.map(v => [v.id, v]));
+    COMBINATION_BY_ID = new Map(META.combinations.map(c => [c.id, c]));
+    const m = META.metrics;
+    $("metrics").innerHTML = `
+      <div class="pill">Katalog revizyonu: <b>${META.catalogRevision}</b></div>
+      <div class="pill">Katalog kombinasyonu: <b>${META.combinations.length.toLocaleString("tr-TR")}</b></div>
+      <div class="pill">Eğitim verisi: <b>${META.n_train_rows.toLocaleString("tr-TR")}</b> satır</div>
+      <div class="pill">Bildirilen MAPE: <b>%${m["MAPE_%"].toFixed(1)}</b></div>`;
+    fill($("marka"), [...new Set(META.variants.map(v => v.brand))].sort(byTr));
+    fill($("konum"), META.cities.map(c => c.trim()).sort(byTr), c => c, "İstanbul");
+    onMarka();
+  } catch (err) {
+    console.error("Başlatma hatası:", err);
+    $("err").textContent = "Veriler yüklenirken hata oluştu: " + err.message;
+  }
+}
+
+async function predict() {
+  $("err").textContent = ""; $("go").disabled = true;
+  try {
+    const variant = currentVariant();
+    const combination = currentCombination();
+    if (!variant || !combination) throw new Error("Yıl ve doğrulanmış versiyon seçilmelidir.");
+    const body = {
+      vehicle: {
+        catalogCombinationId: combination.id,
+        brand: variant.brand,
+        model: variant.series,
+        modelYear: combination.modelYear,
+        bodyType: variant.bodyType,
+        fuelType: variant.fuelType,
+        transmission: variant.transmission,
+        engineSize: variant.engineSize,
+        enginePower: variant.enginePower,
+        trimPackage: variant.label,
+        drivetrain: variant.drivetrain,
+      },
+      vites_tipi: $("vites_tipi").value,
+      yakit_tipi: $("yakit_tipi").value,
+      kilometre: Number($("kilometre").value) || 0,
+      tramer: Number($("tramer").value) || 0,
+      degisen: Number($("degisen").value) || 0,
+      boyali: Number($("boyali").value) || 0,
+      konum: $("konum").value,
+    };
+
+    const res = await fetch("/api/predict", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body)
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || "Hata oluştu");
+
+    const s = d.similar;
+    const inp = d.input;
+
+    $("result").innerHTML = `
+      <div class="range">Tahmini piyasa değeri</div>
+      <div class="price">${TL(d.prediction)}</div>
+      <div class="range">Model aralığı: ${TL(d.range_low)} – ${TL(d.range_high)}</div>
+      ${d.support.status !== "supported" ? `<div class="err">Eğitim desteği: ${d.support.trainingRows ?? "belirsiz"} satır (${d.support.status}). Tahmin güvenilirliği sınırlı olabilir.</div>` : ""}
+
+      <h3>Hasar & Donanım Özeti</h3>
+      <div class="kv"><span>Vites & Yakıt</span><span>${inp.vites_tipi} · ${inp.yakit_tipi}</span></div>
+      <div class="kv"><span>Motor / Kasa</span><span>${inp.motor_hacmi} cc · ${inp.motor_gucu} HP (${inp.kasa_tipi})</span></div>
+      <div class="kv"><span>Tramer</span><span>${inp.tramer > 0 ? TL(inp.tramer) : "Kayıt yok (0 TL)"}</span></div>
+      <div class="kv"><span>Değişen / Boya</span><span>${inp.degisen} Değişen, ${inp.boyali} Boyalı</span></div>
+
+      <h3>Benzer İlanlar</h3>
+      ${s.count ? `
+        <div class="kv"><span>Kriter</span><span>${s.criteria}</span></div>
+        <div class="kv"><span>İlan sayısı</span><span>${s.count.toLocaleString("tr-TR")} adet</span></div>
+        <div class="kv"><span>Ortalama</span><span>${TL(s.mean)}</span></div>
+        <div class="kv"><span>Medyan</span><span>${TL(s.median)}</span></div>
+        <div class="kv"><span>Orta %50 aralık</span><span>${TL(s.p25)} – ${TL(s.p75)}</span></div>`
+      : `<div class="range">${s.criteria}</div>`}
+
+      <h3>Araç Künyesi</h3>
+      <div class="kv"><span>Araç</span><span>${inp.marka} ${inp.seri} ${inp.model}</span></div>
+      <div class="kv"><span>Yıl / Km</span><span>${inp.yil} · ${Number(inp.kilometre).toLocaleString("tr-TR")} km</span></div>
+      <div class="kv"><span>Konum</span><span>${inp.konum}</span></div>
+    `;
+  } catch (e) {
+    $("err").textContent = e.message;
+  } finally {
+    $("go").disabled = false;
+  }
+}
+
+$("marka").onchange = onMarka;
+$("seri").onchange = onSeri;
+$("model").onchange = onModel;
+$("yil").onchange = updateAutoSpec;
+$("vites_tipi").onchange = updateAutoSpec;
+$("yakit_tipi").onchange = updateAutoSpec;
+$("go").onclick = predict;
+init();
+</script>
+</body>
+</html>

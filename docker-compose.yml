@@ -1,0 +1,52 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: kingsauto-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kingsauto
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the project .env}
+      POSTGRES_DB: kingsauto
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - kingsauto-postgres:/var/lib/postgresql/data
+    networks:
+      - kingsauto-private
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kingsauto -d kingsauto"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  ml-api:
+    build:
+      context: ./services/ml-api
+      dockerfile: Dockerfile
+    container_name: kingsauto-ml-api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+    networks:
+      - kingsauto-private
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  kingsauto-postgres:
+
+networks:
+  kingsauto-private:
+    name: kingsauto-mac-paket-private
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.250.250.0/24
+          gateway: 10.250.250.1

@@ -1,0 +1,57 @@
+# Local secrets and environment overrides
+.env
+.env.*
+!.env.example
+/.admin-credentials.json
+/.admin-credentials.json.tmp
+/.admin-credentials.*.json
+
+# Generated dependencies and application output
+node_modules/
+**/.next/
+**/dist/
+services/ml-api/.venv/
+services/ml-api/__pycache__/
+services/ml-api/**/__pycache__/
+uploads/
+.DS_Store
+
+# Private data and local artifacts
+.kingmotors-private-backups/
+.kingmotors-service-restart-logs/
+*.dump
+*.sql.gz
+*.log
+*.pem
+*.key
+*.pkl
+*.joblib
+*.parquet
+*.csv
+*.zip
+*.tar.gz
+.venv/
+__pycache__/
+research/
+reports/
+design-previews/
+
+# Local environment backups
+.venv*/
+venv/
+*.bak
+*.backup
+*.sqlite*
+*.db
+
+# Additional build outputs
+.next-*/
+*.tsbuildinfo
+
+# Restricted assets - pending sharing approval
+/apps/web/assets/
+/apps/web/public/images/
+/apps/web/src/features/valuation/arabamExpertiseSvg.ts
+/services/ml-api/models/
+/packages/shared/src/data/vehicle-catalog.json
+/apps/api/src/modules/pricing/dataset-reference.json

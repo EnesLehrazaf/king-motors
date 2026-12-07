@@ -1,0 +1,5 @@
+ALTER TABLE "Vehicle"
+  ALTER COLUMN "ownerIsSeller" DROP NOT NULL,
+  ALTER COLUMN "tradeIn" DROP NOT NULL,
+  ALTER COLUMN "saleTiming" DROP NOT NULL,
+  ALTER COLUMN "lienOrSeizure" DROP NOT NULL;

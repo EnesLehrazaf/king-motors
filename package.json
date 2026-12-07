@@ -1,0 +1,75 @@
+{
+  "name": "kingsauto",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @kingsauto/web",
+    "dev:web": "npm run dev -w @kingsauto/web",
+    "dev:api": "npm run dev -w @kingsauto/api",
+    "dev:ml": "services/ml-api/.venv/bin/python services/ml-api/src/app.py --host 127.0.0.1 --port 8000",
+    "build": "npm run build -w @kingsauto/shared && npm run build -w @kingsauto/api && npm run build -w @kingsauto/web",
+    "lint": "npm run lint -w @kingsauto/web && npm run lint -w @kingsauto/api",
+    "typecheck": "npm run typecheck -w @kingsauto/shared && npm run typecheck -w @kingsauto/api && npm run typecheck -w @kingsauto/web",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:seed": "node --import=tsx prisma/seed.ts",
+    "catalog:refresh-support": "services/ml-api/.venv/bin/python scripts/refresh_catalog_support.py",
+    "catalog:sync-ml": "python3 scripts/sync_ml_catalog.py",
+    "catalog:test": "node --import=tsx scripts/test-catalog-regression.ts",
+    "catalog:974:test": "node --import=tsx scripts/test_catalog_974_regression.ts",
+    "ml:catalog:test": "services/ml-api/.venv/bin/python scripts/test_ml_catalog.py",
+    "data:governance": "services/ml-api/.venv/bin/python scripts/data_governance.py",
+    "data:governance:test": "services/ml-api/.venv/bin/python -m unittest discover -s services/ml-api/tests -v",
+    "market:data:sync": "node --import=tsx scripts/market_data_sync.ts",
+    "market:data:test": "node --import=tsx scripts/test_market_data.ts",
+    "market:data:db:test": "node --import=tsx scripts/test_market_data_db.ts",
+    "market:data:comparables:test": "node --import=tsx scripts/test_comparables.ts",
+    "market:data:auth:test": "TSX_TSCONFIG_PATH=apps/api/tsconfig.json node --import=tsx scripts/test_market_data_auth.ts",
+    "phase5:valuation:test": "TSX_TSCONFIG_PATH=apps/api/tsconfig.json node --import=tsx scripts/test_phase5_damage_valuation.ts",
+    "commercial:engine:test": "TSX_TSCONFIG_PATH=apps/api/tsconfig.json node --import=tsx scripts/test_commercial_offer_engine.ts",
+    "commercial:auth:test": "TSX_TSCONFIG_PATH=apps/api/tsconfig.json node --import=tsx scripts/test_commercial_offer_auth.ts",
+    "phase8:validation": "services/ml-api/.venv/bin/python scripts/phase8_validation.py",
+    "phase8:benchmark": "services/ml-api/.venv/bin/python scripts/phase8_benchmark.py",
+    "phase8.1:resilience": "TSX_TSCONFIG_PATH=apps/api/tsconfig.json node --import=tsx scripts/test_phase81_resilience.ts",
+    "phase8.2:integrity": "node scripts/run_phase82_isolated_tests.mjs && services/ml-api/.venv/bin/python -m unittest scripts/test_phase82_model_integrity.py",
+    "admin:auth:test": "TSX_TSCONFIG_PATH=apps/api/tsconfig.json node --import=tsx scripts/test_admin_auth.ts",
+    "admin:owner:test": "TSX_TSCONFIG_PATH=apps/api/tsconfig.json node --import=tsx scripts/test_admin_owner_invariant.ts",
+    "admin:phase92:test": "TSX_TSCONFIG_PATH=apps/api/tsconfig.json node --import=tsx scripts/test_phase92_user_lifecycle.ts",
+    "admin:phase93:test": "TSX_TSCONFIG_PATH=apps/api/tsconfig.json node --import=tsx scripts/test_phase93_governance.ts",
+    "catalog:release:test": "services/ml-api/.venv/bin/python -m unittest services.ml-api.tests.test_catalog_release_protocol -v",
+    "catalog:release:db:test": "TSX_TSCONFIG_PATH=apps/api/tsconfig.json node --import=tsx scripts/test_catalog_release_db.ts",
+    "catalog:package-proposal:test": "TSX_TSCONFIG_PATH=apps/api/tsconfig.json node --import=tsx scripts/test_catalog_package_proposal.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "eslint": "^9.0.0",
+    "glob": "^14.0.6",
+    "prisma": "6.12.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0",
+    "typescript-eslint": "^8.74.0"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2",
+    "@nestjs/cli": {
+      "glob": "14.0.6"
+    },
+    "glob": {
+      "minimatch": "11.0.9"
+    },
+    "minimatch@3.1.5": {
+      "brace-expansion": "1.1.21"
+    },
+    "postcss": "8.5.34"
+  },
+  "prisma": {
+    "seed": "node --import=tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "6.12.0"
+  }
+}

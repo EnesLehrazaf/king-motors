@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kingsauto.local/schemas/market-listing-v1.json",
+  "title": "King Auto market listing import record",
+  "description": "Schema contract only. No example values are market data. Imports remain source-unverified until reviewed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "source",
+    "listing_id",
+    "listing_date",
+    "collected_at",
+    "updated_at",
+    "catalog_combination_id",
+    "currency",
+    "asking_price",
+    "sale_price",
+    "sale_date",
+    "mileage",
+    "tramer_amount",
+    "listing_status",
+    "damage",
+    "equipment",
+    "price_history"
+  ],
+  "properties": {
+    "source": {"type": "string", "minLength": 1},
+    "listing_id": {"type": "string", "minLength": 1},
+    "listing_date": {"type": ["string", "null"], "format": "date"},
+    "collected_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": ["string", "null"], "format": "date-time"},
+    "catalog_combination_id": {"type": "string", "pattern": "^veh_[a-f0-9]{24}$"},
+    "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+    "asking_price": {"type": "number", "exclusiveMinimum": 0},
+    "sale_price": {"type": ["number", "null"], "exclusiveMinimum": 0},
+    "sale_date": {"type": ["string", "null"], "format": "date-time"},
+    "mileage": {"type": "integer", "minimum": 0, "maximum": 1500000},
+    "tramer_amount": {"type": ["number", "null"], "minimum": 0, "maximum": 2000000},
+    "city": {"type": ["string", "null"], "minLength": 1},
+    "listing_status": {"enum": ["active", "inactive", "sold", "unknown"]},
+    "damage": {
+      "type": "object",
+      "properties": {
+        "heavy_damage_record": {"type": ["boolean", "null"]},
+        "parts": {"type": "object", "additionalProperties": {"enum": ["original", "localPaint", "painted", "replaced", "damaged", "unknown"]}}
+      }
+    },
+    "equipment": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "price_history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["observed_at", "asking_price", "sale_price"],
+        "properties": {
+          "observed_at": {"type": "string", "format": "date-time"},
+          "asking_price": {"type": "number", "exclusiveMinimum": 0},
+          "sale_price": {"type": ["number", "null"], "exclusiveMinimum": 0}
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}
